@@ -182,6 +182,3 @@ AI was used as a helper, not as an author:
 - To review the scheduling logic and discuss why a simple
   closest-first greedy, with per-turn capacity checks, is enough to reach the
   optimum on these maps instead of a heavier max-flow approach.
-- Every design decision and every line was reviewed, tested against an
-  independent output validator and the subject's reference optima, and must
-  be explainable during peer review.
