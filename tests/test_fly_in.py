@@ -110,3 +110,13 @@ def test_unsolvable_map() -> None:
     graph = Parser().parse_lines(lines)
     with pytest.raises(Unsolvable):
         Simulator(graph).run()
+
+
+def test_restricted_zone_never_overflows() -> None:
+    """A drone stuck in a restricted zone must not get a lander on top."""
+    lines = ["nb_drones: 6\n", "start_hub: z0 0 0\n", "end_hub: z2 9 9\n",
+             "hub: z1 1 0 [zone=restricted max_drones=2]\n",
+             "connection: z2-z1 [max_link_capacity=1]\n",
+             "connection: z1-z0 [max_link_capacity=2]\n"]
+    graph = Parser().parse_lines(lines)
+    replay(graph, Simulator(graph).run())

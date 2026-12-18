@@ -58,7 +58,7 @@ python3 -m fly_in maps/medium/02_circular_loop.txt --quiet    # no summary line
 - A **colored terminal** visualisation.
 - Clear detection of unsolvable (disconnected) maps instead of looping.
 
-## Technical choices and algorithm
+## Algorithm explanation
 
 ### Data model (`fly_in/models.py`, `fly_in/graph.py`)
 
@@ -98,6 +98,11 @@ reach the optimum:
    the scheduler only reserves the single landing turn (`arriving`). This lets
    a drone start crossing a connection on the same turn the previous drone
    leaves the restricted zone, so the bottleneck runs at one drone per turn.
+   If that bet ever fails (the drone in the zone cannot leave, so the
+   landing would overflow it), the simulator marks that landing as
+   strict and replays the simulation from turn 1; a strict landing only
+   allows take-off when the zone is really free. Strict marks only ever
+   get added, so the replay always terminates.
 
 Because a drone only ever moves closer to the goal and the end zone is
 unlimited, at least one drone progresses every turn, so the simulation always

@@ -1,7 +1,7 @@
 """Turn-by-turn simulation that routes every drone to the end zone."""
 from __future__ import annotations
 
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 from fly_in.graph import Graph
 from fly_in.models import Drone, Flight
@@ -12,6 +12,16 @@ TurnMoves = List[Tuple[int, str]]
 
 class Unsolvable(Exception):
     """Raised when the drones can never all reach the end zone."""
+
+
+class _LandingConflict(Exception):
+    """Internal: a drone would land in a full restricted zone."""
+
+    def __init__(self, zone: str, turn: int) -> None:
+        """Remember which zone was full on which landing turn."""
+        super().__init__(f"{zone} full on turn {turn}")
+        self.zone = zone
+        self.turn = turn
 
 
 class Simulator:
@@ -34,18 +44,42 @@ class Simulator:
         if self.start not in self.dist:
             raise Unsolvable("no path connects the start to the end zone")
 
+        # Landings (zone, turn) where pipelining failed on an earlier try:
+        # for those, the zone must really be free before a drone takes off.
+        self.strict: Set[Tuple[str, int]] = set()
+        self._reset()
+
+    def _reset(self) -> None:
+        """Put every drone back on the start zone and clear the counters."""
         self.drones: List[Drone] = [
             Drone(id=i + 1, node=self.start)
-            for i in range(graph.nb_drones)
+            for i in range(self.graph.nb_drones)
         ]
         # Drones currently resting in each zone.
-        self.occupancy: Dict[str, int] = {name: 0 for name in graph.zones}
-        self.occupancy[self.start] = graph.nb_drones
+        self.occupancy: Dict[str, int] = {
+            name: 0 for name in self.graph.zones}
+        self.occupancy[self.start] = self.graph.nb_drones
         # Drones committed to arrive in a restricted zone on a future turn.
         self.arriving: Dict[Tuple[str, int], int] = {}
 
     def run(self, max_turns: int = 100_000) -> List[TurnMoves]:
-        """Run the simulation and return the moves made on each turn."""
+        """Run the simulation, replaying it if a landing would overflow.
+
+        Restricted zones are pipelined: a drone may take off towards a
+        zone that is still occupied, betting that the occupant leaves
+        next turn. If that bet fails, the landing is marked strict and
+        the whole simulation is replayed. Bets only ever get stricter,
+        so this always finishes.
+        """
+        while True:
+            self._reset()
+            try:
+                return self._simulate(max_turns)
+            except _LandingConflict as conflict:
+                self.strict.add((conflict.zone, conflict.turn))
+
+    def _simulate(self, max_turns: int) -> List[TurnMoves]:
+        """Play turns until every drone is delivered."""
         turns: List[TurnMoves] = []
         turn = 0
         while not self._all_delivered():
@@ -98,6 +132,10 @@ class Simulator:
         """Place a drone that finishes crossing a restricted connection."""
         assert drone.flight is not None
         dest = drone.flight.dest
+        if dest != self.end:
+            capacity = self.graph.zones[dest].capacity
+            if self.occupancy[dest] >= capacity:
+                raise _LandingConflict(dest, drone.flight.arrive_turn)
         drone.node = dest
         drone.flight = None
         moves.append((drone.id, dest))
@@ -166,5 +204,7 @@ class Simulator:
         if zone.cost == 2:
             # Restricted: reserve a slot for the turn the drone will land.
             reserved = self.arriving.get((other, turn + 1), 0)
+            if (other, turn + 1) in self.strict:
+                reserved += self.occupancy[other]
             return reserved < zone.capacity
         return self.occupancy[other] < zone.capacity
