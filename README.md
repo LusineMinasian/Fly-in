@@ -28,12 +28,11 @@ Key features of the simulated world:
 ## Instructions
 
 Requires **Python 3.10+**. No runtime dependencies; the packages in
-`requirements.txt` are only for linting and testing.
+`requirements.txt` are only for linting and type checking.
 
 ```bash
-make install        # install flake8, mypy and pytest
+make install        # install flake8 and mypy
 make run            # run the default map with the colored visualisation
-make test           # run the test suite
 make lint           # flake8 . and mypy . (type checking)
 make clean          # remove caches
 ```

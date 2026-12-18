@@ -15,3 +15,6 @@ env/
 # Editor files
 .vscode/
 .idea/
+
+# Local-only test programs (not part of the submission)
+tests/

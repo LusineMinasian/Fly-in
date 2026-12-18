@@ -23,7 +23,4 @@ lint-strict:
 	flake8 .
 	mypy . --strict
 
-test:
-	python3 -m pytest -q
-
-.PHONY: install run debug clean lint lint-strict test
+.PHONY: install run debug clean lint lint-strict
